@@ -6,5 +6,5 @@ self.DKS_FIREBASE={
   projectId:"dks-ssemj",
   appId:"1:923485092330:web:adc4d5ddadf2734a891a93",
   /* Alamat skrip login (Google Apps Script) */
-  skrip:"BELUM"
+  skrip:"https://script.google.com/macros/s/AKfycbz6FwN7YDbp2LNk692YZfO9ErhlP5RL8waz6Os6salfFgEQfUu1hcJFgTQI9FymCdAP/exec"
 };

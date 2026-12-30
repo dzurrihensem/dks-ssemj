@@ -6,7 +6,7 @@ const V='13.5.1',G=n=>import(`https://www.gstatic.com/firebasejs/${V}/firebase-$
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let F,A,fs,auth,aku=null,admin=false,aset={},log={},sedia;const siap=new Promise(o=>sedia=o);
 const KOSONG='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-self.DKS_WEB={drive:false,aset:id=>aset[id]||KOSONG,emel:()=>'',log:()=>log,tukarLaluan:async p=>{try{await A.updatePassword(auth.currentUser,p)}catch(e){if(e.code==='auth/requires-recent-login'){alert('Log keluar, log masuk semula, kemudian tukar kata laluan.')}throw e}},keluar:async()=>{await A.signOut(auth);location.reload()}};
+self.DKS_WEB={drive:true,simpanDrive:x=>mintaDrive({aksi:'simpan',...x}),mcpF:()=>({callTool:async(_,n,o)=>{const p=n==='search_files'?/parentId = '([\w-]+)'/.exec(o.query):null;const r=p?await mintaDrive({aksi:'anak',id:p[1]}):n==='create_file'&&!o.base64Content?await mintaDrive({aksi:'cipta',id:o.parentId,nama:o.title}):null;if(!r)throw new Error('tidak disokong');return{payload:r}}}),aset:id=>aset[id]||KOSONG,emel:()=>'',log:()=>log,tukarLaluan:async p=>{try{await A.updatePassword(auth.currentUser,p)}catch(e){if(e.code==='auth/requires-recent-login'){alert('Log keluar, log masuk semula, kemudian tukar kata laluan.')}throw e}},keluar:async()=>{await A.signOut(auth);location.reload()}};
 
 /* ---------- Skrin log masuk ---------- */
 const g=document.createElement('div');g.id='gerbang';document.body.append(g);
@@ -16,6 +16,8 @@ const el=id=>document.getElementById(id);
 /* LOGIN disemak oleh Google Apps Script terus daripada sheet guru. Skrip memulangkan akaun Firebase guru itu. */
 const MSK={login:'Login guru tidak betul.',salah:'Login guru tidak betul.',ganda:'Login ini digunakan oleh lebih daripada seorang guru. Hubungi admin.',ditarik:'Login ini tidak lagi mempunyai akses. Hubungi admin DKS.',sistem:'Sheet guru tidak dapat disemak sekarang. Cuba sebentar lagi.'};
 async function semak(login){if(!/^https:\/\/script\.google\.com\//.test(cfg.skrip||''))throw{pesan:'Log masuk guru belum diaktifkan oleh admin.'};let d;try{d=await(await fetch(cfg.skrip,{method:'POST',body:JSON.stringify({login})})).json()}catch(x){console.warn(x);throw{pesan:navigator.onLine?MSK.sistem:MSJ['auth/network-request-failed']}}if(d.ralat||!d.emel)throw{pesan:MSK[d.ralat]||MSK.sistem};return d}
+/* Simpanan ke Google Drive melalui skrip yang sama. Token Firebase membuktikan siapa yang meminta. */
+async function mintaDrive(x){const r=await(await fetch(cfg.skrip,{method:'POST',body:JSON.stringify({...x,token:await auth.currentUser.getIdToken()})})).json();if(!r.ok)throw Object.assign(new Error('Drive: '+r.ralat),{code:r.ralat});return r}
 const tukar=()=>`<button class="btn" id="gx">Log keluar</button>`,pasangTukar=()=>el('gx').onclick=()=>self.DKS_WEB.keluar();
 const SALAH=['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-email','auth/missing-password'],MSJ={'auth/too-many-requests':'Terlalu banyak cubaan. Tunggu beberapa minit, kemudian cuba lagi.','auth/network-request-failed':'Tiada sambungan internet. Cuba lagi.','auth/user-disabled':'Akaun ini telah dimatikan. Hubungi admin DKS.','auth/operation-not-allowed':'Log masuk belum dihidupkan dalam Firebase (Authentication, Sign-in method, Email/Password).'};
 const ADMIN='admin@'+(cfg.authDomain||'dks');

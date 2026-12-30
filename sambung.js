@@ -1,32 +1,43 @@
-/* DKS versi laman web: menyambung aplikasi kepada Firebase (log masuk Google + Firestore).
+/* DKS versi laman web: menyambung aplikasi kepada Firebase (log masuk kod sekolah + login guru, dan Firestore).
    Fail ini memberi app.js antara muka yang sama seperti dalam Claude: db, user, assets, downloads. */
 (()=>{
 'use strict';
 const V='13.5.1',G=n=>import(`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`),cfg=self.DKS_FIREBASE||{};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let F,A,fs,auth,aku=null,admin=false,aset={},sedia;const siap=new Promise(o=>sedia=o);
+let F,A,fs,auth,app2,auth2,aku=null,admin=false,aset={},log={},sedia;const DOM='@'+(cfg.authDomain||'dks');const siap=new Promise(o=>sedia=o);
 const KOSONG='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-self.DKS_WEB={drive:false,aset:id=>aset[id]||KOSONG,emel:()=>aku?.email||'',keluar:async()=>{await A.signOut(auth);location.reload()}};
+self.DKS_WEB={drive:false,aset:id=>aset[id]||KOSONG,emel:()=>'',log:()=>log,akaun:buatAkaun,tukarLaluan:async p=>{try{await A.updatePassword(auth.currentUser,p)}catch(e){if(e.code==='auth/requires-recent-login'){alert('Log keluar, log masuk semula, kemudian tukar kata laluan.')}throw e}},keluar:async()=>{await A.signOut(auth);location.reload()}};
 
 /* ---------- Skrin log masuk ---------- */
 const g=document.createElement('div');g.id='gerbang';document.body.append(g);
 const papar=(t,h)=>{g.hidden=false;g.innerHTML=`<div class="gk1"><img src="lambang.png" alt="Lambang Sekolah Seni Malaysia Johor"><h1>${t}</h1>${h}<p class="ralat" id="gr" role="alert" hidden></p></div>`};
 const ralat=m=>{const e=document.getElementById('gr');if(e){e.textContent=m;e.hidden=!m}};
-const el=id=>document.getElementById(id),akaun=()=>`<p class="sub kecil">Log masuk sebagai ${esc(aku.email)}. <button class="btn t" id="gx" style="min-height:0;padding:0 4px">Tukar akaun</button></p>`,pasangTukar=()=>el('gx').onclick=()=>self.DKS_WEB.keluar();
-const MSJ={'auth/popup-blocked':'Pelayar menyekat tetingkap log masuk. Benarkan pop-up untuk laman ini, kemudian cuba lagi.','auth/popup-closed-by-user':'Log masuk dibatalkan. Tekan butang sekali lagi.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'Alamat laman ini belum dibenarkan dalam Firebase (Authentication, Settings, Authorized domains).','auth/operation-not-allowed':'Log masuk Google belum dihidupkan dalam Firebase (Authentication, Sign-in method).','auth/network-request-failed':'Tiada sambungan internet. Cuba lagi.'};
-function skrinMasuk(){papar('Dashboard Koku SSEMJ','<p class="sub">Sistem pengurusan kokurikulum Sekolah Seni Malaysia Johor. Log masuk dengan akaun Google sekolah (DELIMa) anda.</p><button class="btn p" id="gm">Log masuk dengan Google</button><p class="sub kecil">Hanya guru yang diluluskan oleh admin boleh melihat data.</p>');
-  el('gm').onclick=async()=>{ralat('');const p=new A.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});try{await A.signInWithPopup(auth,p)}catch(e){console.error(e);ralat(MSJ[e.code]??'Log masuk tidak berjaya. Cuba lagi.')}}}
-async function skrinDaftar(){let L=[];try{const w=await F.getDoc(F.doc(fs,'rujukan/warga'));L=Object.keys(w.data()?.senarai||{}).sort()}catch{}
-  papar('Daftar akses',`<p class="sub">Pilih nama anda sekali sahaja. Admin akan meluluskannya.</p>${L.length?`<label class="f">Nama<select id="gn"><option value="">Pilih nama</option>${L.map(n=>`<option>${esc(n)}</option>`).join('')}</select></label>`:'<label class="f">Nama penuh<input id="gn" autocomplete="name" maxlength="100"></label>'}<button class="btn p" id="gd">Hantar kepada admin</button>${akaun()}`);pasangTukar();
-  el('gd').onclick=async()=>{const n=el('gn').value.trim().toUpperCase();if(n.length<4)return ralat('Pilih atau isi nama penuh anda.');ralat('');try{await F.setDoc(F.doc(fs,'daftar',aku.uid),{nama:n,emel:aku.email,peranan:'guru',guru:'',pada:new Date().toISOString()});skrinTunggu(n)}catch(e){console.error(e);ralat('Pendaftaran tidak dapat dihantar. Cuba lagi.')}}}
-function skrinTunggu(n){papar('Menunggu kelulusan',`<p class="sub">Pendaftaran atas nama <b>${esc(n)}</b> telah dihantar. DKS akan terbuka sendiri sebaik sahaja admin meluluskannya.</p><button class="btn" id="gu">Betulkan nama</button>${akaun()}`);pasangTukar();el('gu').onclick=skrinDaftar}
+const el=id=>document.getElementById(id);
+/* Setiap guru ada akaun sendiri. Alamat akaun ialah cap jari LOGIN; kata laluannya kod sekolah + LOGIN. Kedua-duanya tidak disimpan dalam data. */
+const rapi=s=>String(s||'').trim().toLowerCase();
+const alamat=async l=>'g'+[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('dks:'+rapi(l))))].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')+DOM,laluan=(kod,l)=>String(kod).trim()+'#'+rapi(l);
+const tukar=()=>`<button class="btn" id="gx">Log keluar</button>`,pasangTukar=()=>el('gx').onclick=()=>self.DKS_WEB.keluar();
+const SALAH=['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-email','auth/missing-password'],MSJ={'auth/too-many-requests':'Terlalu banyak cubaan. Tunggu beberapa minit, kemudian cuba lagi.','auth/network-request-failed':'Tiada sambungan internet. Cuba lagi.','auth/user-disabled':'Akaun ini telah dimatikan. Hubungi admin DKS.','auth/operation-not-allowed':'Log masuk belum dihidupkan dalam Firebase (Authentication, Sign-in method, Email/Password).'};
+const simpanan={get:()=>{try{return localStorage.dksKod||''}catch{return''}},set:v=>{try{v?localStorage.dksKod=v:delete localStorage.dksKod}catch{}}};
+function skrinMasuk(adm){const kod=simpanan.get();papar(adm===true?'Log masuk admin':'Dashboard Koku SSEMJ',adm===true?'<form id="gb"><label class="f">Kata laluan admin<input id="gp" type="password" autocomplete="current-password"></label><button class="btn p" type="submit">Log masuk</button></form><button class="btn t" id="ga">Kembali ke log masuk guru</button>'
+  :`<p class="sub">Sistem pengurusan kokurikulum Sekolah Seni Malaysia Johor.</p><form id="gb"><label class="f">Kod sekolah<input id="gk" type="password" autocomplete="off" value="${esc(kod)}"></label><label class="f">Login guru<input id="gp" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label class="cek"><input type="checkbox" id="gi"${kod?' checked':''}><span>Ingat saya pada peranti ini</span></label><button class="btn p" type="submit">Log masuk</button></form><p class="sub kecil">Kod sekolah diberi oleh admin. Jangan tandakan “Ingat saya” pada komputer yang dikongsi.</p><button class="btn t" id="ga">Log masuk sebagai admin</button>`);
+  el('ga').onclick=()=>skrinMasuk(adm!==true);(adm===true||kod?el('gp'):el('gk')).focus();
+  el('gb').onsubmit=async e=>{e.preventDefault();ralat('');const l=el('gp').value,k=adm===true?'':el('gk').value,b=el('gb').querySelector('[type=submit]');if(!l.trim()||adm!==true&&!k.trim())return ralat(adm===true?'Isi kata laluan.':'Isi kod sekolah dan login guru.');b.disabled=true;
+    try{const ingat=adm!==true&&el('gi').checked;await A.setPersistence(auth,ingat?A.browserLocalPersistence:A.browserSessionPersistence);await A.signInWithEmailAndPassword(auth,adm===true?'admin'+DOM:await alamat(l),adm===true?l:laluan(k,l));simpanan.set(ingat?k:'')}
+    catch(x){console.warn(x.code);b.disabled=false;ralat(SALAH.includes(x.code)?(adm===true?'Kata laluan admin tidak betul.':'Kod sekolah atau login guru tidak betul.'):MSJ[x.code]||'Log masuk tidak berjaya. Cuba lagi.')}}}
+/* Admin mencipta akaun guru melalui sambungan kedua supaya log masuk admin tidak terganggu */
+async function buatAkaun(login,kod,kodLama){if(!app2){app2=(await G('app')).initializeApp(cfg,'akaun');auth2=A.initializeAuth?A.initializeAuth(app2,{persistence:A.inMemoryPersistence}):A.getAuth(app2)}
+  const e=await alamat(login),p=laluan(kod,login);let c,baru=false;
+  try{c=await A.createUserWithEmailAndPassword(auth2,e,p);baru=true}catch(x){if(x.code!=='auth/email-already-in-use')throw x;
+    try{c=await A.signInWithEmailAndPassword(auth2,e,p)}catch(y){if(!SALAH.includes(y.code)||!kodLama)throw y;c=await A.signInWithEmailAndPassword(auth2,e,laluan(kodLama,login));await A.updatePassword(c.user,p)}}
+  const uid=c.user.uid;await A.signOut(auth2);return{uid,baru}}
 /* Kali pertama: admin memuatkan fail data daripada DKS versi Claude */
-function skrinData(){papar('Muatkan data DKS',`<p class="sub">Pangkalan data masih kosong. Pilih fail <b>dks_data.json</b>. Langkah ini dibuat sekali sahaja.</p><label class="btn p" for="gf">Pilih fail data</label><input id="gf" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"><p id="gs" role="status" class="sub"></p>${akaun()}`);pasangTukar();
+function skrinData(){papar('Muatkan data DKS',`<p class="sub">Pangkalan data masih kosong. Pilih fail <b>dks_data.json</b>. Langkah ini dibuat sekali sahaja.</p><label class="btn p" for="gf">Pilih fail data</label><input id="gf" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"><p id="gs" role="status" class="sub"></p>${tukar()}`);pasangTukar();
   el('gf').onchange=async e=>{ralat('');try{const x=JSON.parse(await e.target.files[0].text()),D=Object.entries(x.docs||{});if(x.jenis!=='dks'||!D.length)throw{salah:1};
     /* rujukan/unit ditulis terakhir: ia menandakan data sudah lengkap */
     D.sort(([p],[q])=>(p==='rujukan/unit')-(q==='rujukan/unit'));let n=0;for(const [p,d] of D){await F.setDoc(F.doc(fs,p),d);el('gs').textContent=`Memuatkan ${++n} daripada ${D.length}…`}buka()}catch(r){console.error(r);ralat(r.salah||r instanceof SyntaxError?'Fail ini bukan fail data DKS.':'Data tidak dapat disimpan. Semak peraturan Firestore, kemudian cuba lagi.')}}}
 let dibuka=false;
-function buka(){if(dibuka)return;dibuka=true;F.onSnapshot(F.collection(fs,'aset'),s=>{s.docChanges().forEach(c=>{if(c.type==='removed')delete aset[c.doc.id];else aset[c.doc.id]=c.doc.data().data});dispatchEvent(new Event('dks-aset'))},console.warn);g.hidden=true;g.innerHTML='';sedia(true)}
+function buka(){if(dibuka)return;dibuka=true;F.onSnapshot(F.collection(fs,'aset'),s=>{s.docChanges().forEach(c=>{if(c.type==='removed')delete aset[c.doc.id];else aset[c.doc.id]=c.doc.data().data});dispatchEvent(new Event('dks-aset'))},console.warn);if(admin)F.onSnapshot(F.collection(fs,'log'),s=>{s.docs.forEach(d=>log[d.id]=d.data());dispatchEvent(new Event('dks-aset'))},console.warn);g.hidden=true;g.innerHTML='';sedia(true)}
 
 /* ---------- Antara muka pangkalan data ---------- */
 const satu=d=>({id:d.id,exists:d.exists(),data:()=>d.data(),metadata:d.metadata}),banyak=s=>({docs:s.docs.map(satu),metadata:s.metadata});
@@ -36,7 +47,7 @@ const dok=r=>({id:r.id,get:async()=>satu(await F.getDoc(r)),set:d=>F.setDoc(r,d)
 const kol=c=>({doc:i=>dok(i?F.doc(c,i):F.doc(c)),get:async()=>banyak(await F.getDocs(c)),onSnapshot:(f,e)=>F.onSnapshot(c,s=>f(banyak(s)),e)});
 const NS={
 db:{doc:p=>dok(F.doc(fs,p)),collection:p=>kol(F.collection(fs,p))},
-user:{id:async()=>aku.uid,isOwner:async()=>admin,profiles:async ids=>{const o={};const s=await F.getDocs(F.collection(fs,'daftar'));s.docs.forEach(d=>o[d.id]={name:d.data().emel||''});o[aku.uid]={name:aku.email};return o}},
+user:{id:async()=>aku.uid,isOwner:async()=>admin,profiles:async()=>({})},
 assets:{upload:async b=>{const baca=x=>new Promise((o,e)=>{const r=new FileReader();r.onload=()=>o(r.result);r.onerror=e;r.readAsDataURL(x)});let d=await baca(b);
   /* Satu dokumen Firestore maksimum 1 MB, jadi gambar besar dikecilkan */
   for(let sisi=1600;d.length>9e5&&sisi>=500&&b.type!=='image/svg+xml';sisi-=300){const i=await createImageBitmap(b),s=Math.min(1,sisi/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);d=await baca(await new Promise(o=>c.toBlob(o,'image/webp',.8)))}
@@ -54,10 +65,11 @@ self.claude={use:async n=>{await siap;return NS[n]||null}};
     /* Hanya admin dalam peraturan Firestore boleh membaca akses/admin */
     try{await F.getDoc(F.doc(fs,'akses/admin'));admin=true}catch{admin=false}
     if(admin){try{return(await F.getDoc(F.doc(fs,'rujukan/unit'))).exists()?buka():skrinData()}catch(e){console.error(e);return papar('Data tidak dapat dibuka','<p class="sub">Semak peraturan Firestore, kemudian muat semula halaman.</p>')}}
-    let pertama=true;
-    henti=F.onSnapshot(F.doc(fs,'peranan',u.uid),async s=>{const p=s.data()?.peranan;if(p&&p!=='tiada')return buka();if(dibuka)return location.reload();
-      if(p==='tiada')return papar('Akses telah ditarik',`<p class="sub">Hubungi admin DKS jika ini satu kesilapan.</p>${akaun()}`),pasangTukar();
-      if(!pertama)return;pertama=false;let d;try{d=(await F.getDoc(F.doc(fs,'daftar',u.uid))).data()}catch{}d?skrinTunggu(d.nama):skrinDaftar()},e=>{console.error(e);papar('Akses tidak dapat disemak',`<p class="sub">Muat semula halaman. Jika masih gagal, hubungi admin DKS.</p>${akaun()}`);pasangTukar()});
+    let catat=false;
+    henti=F.onSnapshot(F.doc(fs,'peranan',u.uid),s=>{const d=s.data(),p=d?.peranan;
+      if(p&&p!=='tiada'){if(!catat){catat=true;const k=new Date().toISOString();F.setDoc(F.doc(fs,'log',u.uid),{nama:d.nama,terakhir:k,kali:F.increment(1)},{merge:true}).catch(console.warn)}return buka()}
+      if(dibuka)return location.reload();papar('Akses tidak aktif',`<p class="sub">Login ini tidak lagi mempunyai akses. Hubungi admin DKS.</p>${tukar()}`);pasangTukar()},
+      e=>{console.error(e);papar('Akses tidak dapat disemak',`<p class="sub">Muat semula halaman. Jika masih gagal, hubungi admin DKS.</p>${tukar()}`);pasangTukar()});
   });
 })();
 })();

@@ -60,8 +60,6 @@ function warga(H){
   const o={};for(const h of H){let c=null;for(const b of h.baris){const t=b.map(AT);if(t.includes('NAMA GURU')){c={n:t.indexOf('NAMA GURU'),b:t.indexOf('BIDANG'),j:t.indexOf('JAWATAN')};continue}if(c&&t[c.n])o[t[c.n]]={b:c.b<0?'':t[c.b]||'',j:c.j<0?'':t[c.j]||''}}}
   return o;
 }
-/* Untuk versi laman web sahaja: pasangan nama dan login bagi mencipta akaun. Hasilnya tidak pernah disimpan. */
-function login(H){const L=[];for(const h of H){let c=null;for(const b of h.baris){const t=b.map(AT);if(t.includes('NAMA GURU')&&t.includes('LOGIN')){c={n:t.indexOf('NAMA GURU'),l:t.indexOf('LOGIN'),j:t.indexOf('JAWATAN'),b:t.indexOf('BIDANG')};continue}if(c&&t[c.n]&&kemas(b[c.l]))L.push({n:t[c.n],l:kemas(b[c.l]),j:c.j<0?'':t[c.j]||'',b:c.b<0?'':t[c.b]||''})}}return L}
 
 const BLN={JAN:1,FEB:2,MAC:3,MAR:3,APR:4,MEI:5,MAY:5,JUN:6,JUL:7,OGO:8,AUG:8,SEP:9,OKT:10,OCT:10,NOV:11,DIS:12,DEC:12};
 const bln=s=>BLN[(/\b(JAN|FEB|MAC|MAR|APR|MEI|MAY|JUN|JUL|OGO|AUG|SEP|OKT|OCT|NOV|DIS|DEC)/.exec(AT(s))||[])[1]]||0;
@@ -148,5 +146,5 @@ async function fail(buf,nama=''){
   await skrip('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const X=window.XLSX,w=X.read(b,{type:'array',cellDates:false,dense:false});
   return w.SheetNames.map((n,i)=>{const s=w.Sheets[n];return{nama:n,sembunyi:!!w.Workbook?.Sheets?.[i]?.Hidden,baris:X.utils.sheet_to_json(s,{header:1,raw:false,defval:'',blankrows:false,dateNF:'yyyy-mm-dd'})}});
 }
-return{login,skrip,idAcara,fail,kenal,murid,penasihat,warga,takwim,tahun,padan,kunci,ku,pecah,tarikh};
+return{skrip,idAcara,fail,kenal,murid,penasihat,warga,takwim,tahun,padan,kunci,ku,pecah,tarikh};
 })();

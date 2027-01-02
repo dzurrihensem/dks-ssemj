@@ -29,10 +29,12 @@ const NAV=[['utama','Dashboard'],['murid','Murid'],['unit','Unit kokurikulum'],[
 /* Sistem PAJSK sekolah, dibuka dalam tab baharu */
 const PAJSK='https://pajsk.cikgustem.com/access',pautanP=(kelas='',gaya='')=>`<a class="${kelas}" style="text-decoration:none;color:inherit;${gaya}" href="${PAJSK}" target="_blank" rel="noopener" title="Sistem PAJSK, dibuka dalam tab baharu" aria-label="Sistem PAJSK, dibuka dalam tab baharu">${ic('pajsk')}`;
 const nav=()=>NAV.filter(([v])=>v!=='admin'||S.pemilik);
-/* Video tutorial: pautan sahaja, dibuka dalam tab baharu. Admin boleh menukarnya di Admin → Sekolah. */
+/* Video tutorial: dimainkan dari Google Drive dalam tetingkap DKS; fail video tidak disimpan di laman ini. Admin boleh menukarnya di Admin → Sekolah. */
 const VIDEO='https://drive.google.com/file/d/1yeqY7RjVb3_qhiQQGOk-QPhIpYueYyRr/view';
 const sahV=u=>/^https:\/\/((drive|docs)\.google\.com|((www|m)\.)?youtube\.com|youtu\.be)\/\S+$/.test(String(u||'').trim()),pautanV=()=>sahV(S.tetap.video)?S.tetap.video.trim():VIDEO;
-const pautanT=(kelas='',gaya='',id='')=>`<a class="${kelas}"${id?` id="${id}"`:''} style="text-decoration:none;color:inherit;${gaya}" href="${esc(pautanV())}" target="_blank" rel="noopener" title="Video tutorial, dibuka dalam tab baharu" aria-label="Tonton video tutorial, dibuka dalam tab baharu">${ic('tutorial')}`;
+const benamV=u=>{let m=/google\.com\/(?:file\/d\/|.*[?&]id=)([\w-]{20,})/.exec(u);if(m)return`https://drive.google.com/file/d/${m[1]}/preview?autoplay=1`;m=/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/.exec(u);return m?`https://www.youtube-nocookie.com/embed/${m[1]}?autoplay=1&rel=0`:''};
+const pautanT=(kelas='',gaya='',id='')=>`<button class="${kelas}"${id?` id="${id}"`:''}${gaya?` style="${gaya}"`:''} data-a="tutorial" title="Tutorial" aria-label="Tonton video tutorial">${ic('tutorial')}`;
+const tutV=()=>{const d=$('#tut'),u=pautanV(),b=benamV(u);if(!b)return void open(u,'_blank','noopener');d.innerHTML=`<div class="tk"><h2 id="tutT">Tutorial DKS</h2><button class="ib" data-a="tutupTut" aria-label="Tutup" title="Tutup">${ic('x')}</button></div><div class="vid"><span>Memuatkan video…</span><iframe src="${esc(b)}" title="Video tutorial penggunaan DKS" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe></div><p>Jika video belum bermula, tekan butang main. Tidak keluar? <a href="${esc(u)}" target="_blank" rel="noopener">Buka di ${/google/.test(u)?'Google Drive':'YouTube'}</a>.</p>`;d.onclose=()=>{d.innerHTML=''};d.onclick=e=>{if(e.target===d)d.close()};d.showModal()};
 /* Sesi 2026 disimpan di laluan asal; sesi lain di bawah tahun/<sesi>. */
 const akar=y=>y===2026?'':`tahun/${y}/`,pM=(t,y=S.sesi)=>`${akar(y)}murid/t${t}`,pR=(n,y=S.sesi)=>`${akar(y)}rujukan/${n}`;
 
@@ -119,7 +121,7 @@ const sekolah=()=>S.tetap.nama||'Sekolah Seni Malaysia Johor';
 const imej=(id,asal)=>/^[\w-]{8,64}$/.test(id||'')?urlAset(id)||asal:asal;
 function menu(){
   const b=untukSaya().length;
-  $('#sisi').innerHTML=`<div class="logo"><img src="${imej(S.tetap.logo,'lambang.png')}" alt="Logo ${esc(sekolah())}"><span class="l">${esc(sekolah()).replace(/^(\S+ \S+) /,'$1<br>')}</span></div>`+nav().map(([v,n])=>`<button data-a="ke" data-x="${v}" title="${n}" aria-label="${n}"${U.v===v?' aria-current="page"':''}>${ic(v)}<span class="l">${n.replace('&','&amp;')}</span>${v==='tukar'&&b?`<span class="bil">${b}</span>`:''}</button>${v==='capai'?pautanP()+'<span class="l">Sistem PAJSK</span></a>':''}${WEB&&v==='guru'?pautanT()+'<span class="l">Tutorial</span></a>':''}`).join('');
+  $('#sisi').innerHTML=`<div class="logo"><img src="${imej(S.tetap.logo,'lambang.png')}" alt="Logo ${esc(sekolah())}"><span class="l">${esc(sekolah()).replace(/^(\S+ \S+) /,'$1<br>')}</span></div>`+nav().map(([v,n])=>`<button data-a="ke" data-x="${v}" title="${n}" aria-label="${n}"${U.v===v?' aria-current="page"':''}>${ic(v)}<span class="l">${n.replace('&','&amp;')}</span>${v==='tukar'&&b?`<span class="bil">${b}</span>`:''}</button>${v==='capai'?pautanP()+'<span class="l">Sistem PAJSK</span></a>':''}${WEB&&v==='guru'?pautanT()+'<span class="l">Tutorial</span></button>':''}`).join('');
   const lagi=!['utama','murid','tukar','aktiviti'].includes(U.v);
   $('#bawah').innerHTML=[['utama','Utama'],['murid','Murid'],['tukar','Tukar'],['aktiviti','Aktiviti']].map(([v,n])=>`<button data-a="ke" data-x="${v}"${U.v===v?' aria-current="page"':''}>${ic(v)}${n}${v==='tukar'&&b?`<span class="bil">${b}</span>`:''}</button>`).join('')+`<button data-a="lagi"${lagi?' aria-current="page"':''}>${ic('lagi')}Lagi</button>`;
   $('#loceng').innerHTML=ic('loceng')+(b?`<span class="bil">${b}</span>`:'');
@@ -129,7 +131,7 @@ function menu(){
 const V={};
 V.utama={rangka:()=>`<div id="hero"></div><div class="pad"><div id="angka"></div><div id="uMak"></div><div id="uCal"></div><div class="d2"><section class="kad"><div class="kt"><h2>Penglibatan murid</h2><button class="btn t" data-a="ke" data-x="unit">Semua unit</button></div><div id="uKat"></div><div id="uBar"></div></section><section class="kad" id="uSem"></section></div></div>`,
 isi(){
-  isi('hero',`<img src="${imej(S.tetap.gambar,'sekolah.jpg')}" alt="Gambar ${esc(sekolah())}"><div><p>${esc(sekolah())}</p><h1>${esc(S.tetap.tajuk||'Dashboard Kokurikulum').replace(' ','<br>')}</h1><p>${esc(S.tetap.moto||'Pengurusan, pemantauan dan pencapaian')} · Sesi ${S.sesi}</p>${WEB?pautanT('btn','color:#1c1e25','hTut')+'Tonton tutorial</a>':''}</div>`);
+  isi('hero',`<img src="${imej(S.tetap.gambar,'sekolah.jpg')}" alt="Gambar ${esc(sekolah())}"><div><p>${esc(sekolah())}</p><h1>${esc(S.tetap.tajuk||'Dashboard Kokurikulum').replace(' ','<br>')}</h1><p>${esc(S.tetap.moto||'Pengurusan, pemantauan dan pencapaian')} · Sesi ${S.sesi}</p>${WEB?pautanT('btn','color:#1c1e25','hTut')+'Tonton tutorial</button>':''}</div>`);
   const mk=makAktif();isi('uMak',mk.length?`<div class="kad"><div class="kt"><h2>Makluman</h2>${mk.length>3?`<button class="btn t" data-a="makSemua">Semua ${mk.length}</button>`:''}</div>${mk.slice(0,3).map(barisMak).join('')}</div>`:'');
   const M=aktif(),A=semuaAkt(),h=hariIni(),dep=A.filter(a=>a.j!=='cuti'&&(a.h||a.d)>=h),tun=semuaMoh().filter(r=>r.hasil==='tunggu').length;
   const ub=KK.reduce((n,k)=>n+(S.unit[k]||[]).filter(u=>ahli(k,u).length).length,0);
@@ -233,7 +235,7 @@ const dlg=$('#dlg');let D=null;
 function buka(jenis,x){D={jenis,x};const [t,h]=B[jenis](x);dlg.innerHTML=`<div class="kep"><h2 id="dlgT">${t}</h2><button class="ikon" data-a="tutup" aria-label="Tutup">${ic('x')}</button></div><div class="isi">${h}</div>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0;B[jenis].siap?.(x)}
 const tutup=()=>{D=null;dlg.close()};dlg.addEventListener('close',()=>D=null);dlg.addEventListener('click',e=>{if(e.target===dlg)tutup()});
 const B={};
-B.lagi=()=>['Lagi',nav().filter(([v])=>!['utama','murid','tukar','aktiviti'].includes(v)).map(([v,n])=>`<button class="btn" style="justify-content:flex-start" data-a="ke" data-x="${v}">${ic(v)}${n.replace('&','&amp;')}</button>${v==='capai'?pautanP('btn','justify-content:flex-start')+'Sistem PAJSK</a>':''}${WEB&&v==='guru'?pautanT('btn','justify-content:flex-start')+'Tutorial</a>':''}`).join('')];
+B.lagi=()=>['Lagi',nav().filter(([v])=>!['utama','murid','tukar','aktiviti'].includes(v)).map(([v,n])=>`<button class="btn" style="justify-content:flex-start" data-a="ke" data-x="${v}">${ic(v)}${n.replace('&','&amp;')}</button>${v==='capai'?pautanP('btn','justify-content:flex-start')+'Sistem PAJSK</a>':''}${WEB&&v==='guru'?pautanT('btn','justify-content:flex-start')+'Tutorial</button>':''}`).join('')];
 
 B.murid=id=>{const m=S.murid[id],e=S.eff[id],sj=S.sejarah[id]||[],tg=k=>semuaMoh().find(r=>r.hasil==='tunggu'&&r.p.murid===id&&r.p.kat===k);
   return[esc(tc(m.n)),`<p class="sub">Tingkatan ${m.t}${m.kls?', kelas '+esc(tc(m.kls)):''}${m.keluar?' · Telah pindah sekolah':''}</p>${m.semak?`<p class="nota">${esc(m.semak)}. Sila semak unit yang betul.</p>`:''}<div>${KK.map(k=>{const r=tg(k);return`<div class="baris" style="grid-template-columns:minmax(0,1fr) auto"><span><span class="sub kecil" style="display:block;margin-bottom:3px">${esc(KAT[k])}</span>${hU(e[k])}</span>${m.keluar?'':r?`<button class="btn t" data-a="notis" data-x="${esc(r.id)}">Menunggu sah</button>`:e[k]?`<button class="btn" data-a="mohonSatu" data-x="${id}|${k}">Tukar</button>`:S.pemilik?`<button class="btn" data-a="tetapSatu" data-x="${id}|${k}">Isi unit</button>`:''}</div>`}).join('')}</div>${sj.length?`<div><h3>Sejarah pertukaran</h3>${sj.map(k=>`<button class="baris" data-a="notis" data-x="${esc(k.id)}"><span>${esc(nU(k.dari))} ke <b style="font-weight:600">${esc(nU(k.ke))}</b></span><span class="sub kecil">Disahkan PK Ko pada ${tk(k.pada)}</span></button>`).join('')}</div>`:''}${S.pemilik?`<div class="aksi">${m.semak?`<button class="btn" data-a="semakOk" data-x="${id}">Data sudah disemak</button>`:''}<button class="btn" data-a="keluar" data-x="${id}">${m.keluar?'Tandakan aktif semula':'Tandakan pindah sekolah'}</button></div>`:''}`]};
@@ -294,6 +296,7 @@ async function lantik(u,p){
 /* ---------- Tindakan ---------- */
 let sibuk=false;
 const A={
+tutorial:()=>{if(dlg.open)tutup();tutV()},tutupTut:()=>$('#tut').close(),
 ke:x=>{if(dlg.open)tutup();if(location.hash!=='#'+x)location.hash=x;else pergi(x)},
 lagi:()=>buka('lagi'),tutup,loceng:()=>{U.st=untukSaya().length?'saya':'tunggu';A.ke('tukar');V.tukar.isi()},
 kat:x=>{U.kat=x;V[U.v].isi()},st:x=>{U.st=x;V.tukar.isi()},ak:x=>{U.ak=x;V.aktiviti.isi()},had:()=>{U.had+=50;V.murid.isi()},
